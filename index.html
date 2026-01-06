@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b5fff" />
+  <title>Home Maintenance Planner</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="logo">🏠</div>
+      <div>
+        <h1 id="appTitle">Home Maintenance Planner</h1>
+        <p class="subtitle" id="appSubtitle">Detached houses in Finland • mobile-first</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="lang-toggle" role="group" aria-label="Language toggle">
+        <button class="chip" id="btnLangEN" type="button">EN</button>
+        <button class="chip" id="btnLangFI" type="button">FI</button>
+      </div>
+
+      <button id="btnExport" class="btn btn-secondary" type="button">Export</button>
+      <label class="btn btn-secondary file-label">
+        <span id="lblImport">Import</span>
+        <input id="fileImport" type="file" accept="application/json" hidden />
+      </label>
+
+      <button id="btnExportICS" class="btn btn-secondary" type="button">Export .ics</button>
+      <button id="btnReset" class="btn btn-danger" type="button">Reset</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Onboarding / Settings -->
+    <section class="card" id="setupCard">
+      <h2 id="setupTitle">Start here</h2>
+
+      <div class="grid">
+        <div class="field">
+          <label for="builtYear" id="lblBuiltYear">Built year</label>
+          <input id="builtYear" type="number" inputmode="numeric" placeholder="e.g., 1998" min="1800" max="2100" />
+          <div class="hint" id="hintBuiltYear">Or use house age below.</div>
+        </div>
+
+        <div class="field">
+          <label for="houseAge" id="lblHouseAge">House age (years)</label>
+          <input id="houseAge" type="number" inputmode="numeric" placeholder="e.g., 25" min="0" max="200" />
+          <div class="hint" id="hintHouseAge">If both are set, built year wins.</div>
+        </div>
+
+        <div class="field">
+          <label for="maintenanceLevel" id="lblMaintenanceLevel">Maintenance level</label>
+          <select id="maintenanceLevel">
+            <option value="basic">Basic (less frequent)</option>
+            <option value="standard" selected>Standard (recommended)</option>
+            <option value="proactive">Proactive (more frequent)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="approach" id="lblApproach">Approach</label>
+          <select id="approach">
+            <option value="diy">DIY</option>
+            <option value="mix" selected>Mix</option>
+            <option value="expert">External experts</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="location" id="lblLocation">City / Postcode (Finland)</label>
+          <input id="location" type="text" placeholder="e.g., Helsinki / 00100" />
+          <div class="hint" id="hintLocation">Used for supplier search links.</div>
+        </div>
+
+        <!-- Reminders -->
+        <div class="field">
+          <label id="lblReminders">Reminders</label>
+
+          <div class="toggle-row">
+            <input type="checkbox" id="enableNotifications" />
+            <label for="enableNotifications" id="lblEnableNotifications">Enable notifications</label>
+          </div>
+
+          <div class="inline" style="margin-top:8px;">
+            <input id="remindDays" type="number" min="0" value="1" />
+            <span class="muted small" id="lblRemindDaysSuffix">days ahead</span>
+          </div>
+
+          <div class="inline" style="margin-top:8px;">
+            <input id="dailyReminderTime" type="time" value="09:00" />
+            <span class="muted small" id="lblDailyReminderTime">daily time</span>
+          </div>
+
+          <div class="hint" id="hintReminders">
+            Tip: Browser notifications are best-effort. For reliable reminders, export .ics to your phone calendar.
+          </div>
+        </div>
+      </div>
+
+      <div class="row-actions">
+        <button id="btnGeneratePlan" class="btn btn-primary" type="button">Generate my plan</button>
+        <button id="btnUseGeo" class="btn btn-secondary" type="button">Use my location</button>
+      </div>
+
+      <div class="callout" id="setupNote">
+        <strong id="tipTitle">Tip:</strong>
+        <span id="tipText">After generating a plan, you can add your own tasks and adjust intervals.</span>
+      </div>
+    </section>
+
+    <!-- Summary -->
+    <section class="card" id="summaryCard" hidden>
+      <div class="summary-top">
+        <div>
+          <h2 id="yourPlanTitle">Your plan</h2>
+          <p class="muted" id="summaryText"></p>
+        </div>
+        <div class="summary-actions">
+          <button id="btnOpenAddTask" class="btn btn-primary" type="button">+ Add task</button>
+          <button id="btnToggleView" class="btn btn-secondary" type="button" data-view="list">Calendar</button>
+        </div>
+      </div>
+
+      <div class="chips" id="filterChips">
+        <button class="chip chip-active" data-filter="all" id="chipAll" type="button">All</button>
+        <button class="chip" data-filter="overdue" id="chipOverdue" type="button">Overdue</button>
+        <button class="chip" data-filter="next30" id="chipNext30" type="button">Next 30 days</button>
+        <button class="chip" data-filter="later" id="chipLater" type="button">Later</button>
+      </div>
+    </section>
+
+    <!-- Calendar -->
+    <section class="card" id="calendarCard" hidden>
+      <div class="calendar-header">
+        <div>
+          <h3 id="calendarTitle">Calendar</h3>
+          <div class="muted small" id="calendarMonthLabel"></div>
+        </div>
+        <div class="calendar-nav">
+          <button class="btn btn-secondary" id="btnPrevMonth" type="button">‹</button>
+          <button class="btn btn-secondary" id="btnToday" type="button">Today</button>
+          <button class="btn btn-secondary" id="btnNextMonth" type="button">›</button>
+        </div>
+      </div>
+
+      <div class="calendar-weekdays" id="calendarWeekdays"></div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+
+      <div class="calendar-day-panel" id="dayPanel" hidden>
+        <div class="day-panel-header">
+          <h4 id="dayPanelTitle">Tasks</h4>
+          <button class="btn btn-secondary" id="btnCloseDayPanel" type="button">Close</button>
+        </div>
+        <div id="dayPanelList" class="task-list"></div>
+      </div>
+    </section>
+
+    <!-- Task list -->
+    <section class="card" id="tasksCard" hidden>
+      <div class="tasks-header">
+        <h3 id="tasksTitle">Tasks</h3>
+        <div class="muted small" id="tasksMeta"></div>
+      </div>
+
+      <div id="taskList" class="task-list"></div>
+      <div id="emptyState" class="empty" hidden>
+        No tasks yet. Generate a plan or add a task.
+      </div>
+    </section>
+  </main>
+
+  <!-- Add/Edit Task Modal -->
+  <dialog id="taskModal" class="modal">
+    <form method="dialog" id="taskForm" class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalTitle">Add task</h3>
+        <button type="button" class="icon-btn" id="btnCloseModal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="tTitle" id="lblTaskTitle">Title</label>
+          <input id="tTitle" required placeholder="e.g., Clean gutters" />
+        </div>
+
+        <div class="field">
+          <label for="tCategory" id="lblTaskCategory">Category</label>
+          <select id="tCategory"></select>
+        </div>
+
+        <div class="field">
+          <label for="tInterval" id="lblTaskInterval">Repeat interval</label>
+          <div class="inline">
+            <input id="tInterval" type="number" min="0" value="12" />
+            <select id="tIntervalUnit">
+              <option value="months" selected>Months</option>
+              <option value="weeks">Weeks</option>
+              <option value="years">Years</option>
+            </select>
+          </div>
+          <div class="hint" id="hintTaskInterval">Set 0 for one-time tasks.</div>
+        </div>
+
+        <div class="field">
+          <label for="tFirstDue" id="lblTaskFirstDue">First due date</label>
+          <input id="tFirstDue" type="date" />
+        </div>
+
+        <div class="field">
+          <label for="tAssigneeType" id="lblTaskAssignee">Assigned to</label>
+          <select id="tAssigneeType">
+            <option value="self">Me / household</option>
+            <option value="person">A person</option>
+            <option value="company">External company</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="tAssigneeName" id="lblTaskAssigneeName">Name (optional)</label>
+          <input id="tAssigneeName" placeholder="e.g., Mikko / Putkifirma Oy" />
+        </div>
+
+        <div class="field field-wide">
+          <label for="tNotes" id="lblTaskNotes">Notes</label>
+          <textarea id="tNotes" rows="3" placeholder="Materials, instructions, last service details…"></textarea>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary" id="btnSaveTask">Save</button>
+        <button type="button" class="btn btn-secondary" id="btnCancelTask">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="footer">
+    <div class="muted small" id="footerText">
+      Works offline • Data stays in your browser (LocalStorage)
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
